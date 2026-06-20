@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHASTRI Synthesizer Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Vibrant Neon Colors */
+            --green: #4ade80; --green-glow: rgba(74, 222, 128, 0.95);
+            --cyan: #22d3ee; --cyan-glow: rgba(34, 211, 238, 0.95);
+            --blue: #3b82f6; --blue-glow: rgba(59, 130, 246, 0.95);
+            --orange: #f97316; --orange-glow: rgba(249, 115, 22, 0.95);
+            --purple: #a855f7; --purple-glow: rgba(168, 85, 247, 0.95);
+            --yellow: #facc15; --yellow-glow: rgba(250, 204, 21, 0.95);
+            --red: #ef4444; --red-glow: rgba(239, 68, 68, 1);
+            
+            --glass-cyan: #a5f3fc; --glass-cyan-glow: rgba(165, 243, 252, 0.95);
+            --glass-cyan-bright: #e0fbfc;
+            
+            --bg-body: #050505; --panel-border: #2a2e38;
+        }
+        
+        * { box-sizing: border-box; user-select: none; }
+        
+        /* Auto-Scaling Wrapper */
+        html, body { width: 100vw; height: 100vh; overflow: hidden; margin: 0; padding: 0; background-color: var(--bg-body); background-image: radial-gradient(circle at 50% 50%, #11151c 0%, #000000 100%); font-family: 'Segoe UI', sans-serif; -webkit-app-region: drag; }
+        
+        .studio-wrapper { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
+        
+        /* Forces UI to NEVER wrap, scales down instead */
+        .studio-desk { display: flex; gap: 20px; width: 1520px; align-items: stretch; justify-content: center; flex-wrap: nowrap; transform-origin: center center; transition: transform 0.1s ease; }
+
+        /* Interactive Elements */
+        .glass-box, .keyboard, .theme-circle-btn, .knob-wrapper, .btn, .sound-btn, select, .oct-btn, .wheels, #bpm-val, .time-sig-select, input[type=range] { -webkit-app-region: no-drag; }
+
+        .bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 0.8s; }
+        .orb { position: absolute; border-radius: 50%; filter: blur(120px) brightness(2) saturate(150%); opacity: 0; mix-blend-mode: screen; transition: transform 4s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.8s ease-in-out; }
+        
+        /* Panels */
+        .synth-panel { flex: 0 0 1050px; background: linear-gradient(145deg, #161a22 0%, #0a0c10 100%); border-radius: 18px; padding: 25px 35px; box-shadow: 0 30px 60px rgba(0,0,0,0.9), inset 0 2px 3px rgba(255,255,255,0.05), inset 0 -2px 5px rgba(0,0,0,0.6); border: 1px solid var(--panel-border); display: flex; flex-direction: column; gap: 20px; position: relative; z-index: 10; transition: all 0.5s ease; }
+        .delay-panel { flex: 0 0 450px; background: linear-gradient(145deg, #161a22 0%, #0a0c10 100%); border-radius: 18px; padding: 25px; box-shadow: 0 30px 60px rgba(0,0,0,0.9), inset 0 2px 3px rgba(255,255,255,0.05), inset 0 -2px 5px rgba(0,0,0,0.6); border: 1px solid var(--panel-border); display: flex; flex-direction: column; gap: 20px; position: relative; z-index: 10; transition: all 0.5s ease; }
+
+        /* Delay Panel Specific Modules */
+        .delay-module { background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; box-shadow: inset 0 5px 15px rgba(0,0,0,0.4); padding: 15px; display: flex; flex-direction: column; position: relative; }
+        .module-title { width: 100%; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 5px; margin-bottom: 12px; text-align: center; color: rgba(255,255,255,0.5); font-size: 10px; font-weight: 800; letter-spacing: 4px; }
+
+        /* Header */
+        .header { display: flex; align-items: center; justify-content: space-between; position: relative; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 5px; }
+        .header-left, .header-right { display: flex; align-items: center; gap: 15px; flex: 1; }
+        .header-right { justify-content: flex-end; }
+        .header-center { flex: 1; display: flex; justify-content: center; align-items: center; }
+        
+        .theme-circle-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.6); border: 2px solid var(--cyan); color: var(--cyan); font-family: 'Segoe UI', sans-serif; font-size: 22px; font-weight: 800; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 0 20px var(--cyan-glow), 0 0 40px var(--cyan-glow), inset 0 0 15px var(--cyan-glow); text-shadow: 0 0 12px var(--cyan), 0 0 20px var(--cyan); transition: all 0.3s; outline: none; }
+        .theme-circle-btn.dark-mode { border-color: #444; color: #666; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); text-shadow: none; background: #0a0a0a; }
+
+        .tempo-control { display: flex; align-items: center; background: rgba(0,0,0,0.4); padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); gap: 8px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); }
+        .tempo-label { color: rgba(255,255,255,0.5); font-size: 10px; font-weight: 800; letter-spacing: 2px; font-family: monospace; }
+        #bpm-val { background: transparent; color: var(--cyan); border: none; font-size: 14px; font-weight: bold; width: 36px; text-align: center; outline: none; font-family: monospace; text-shadow: 0 0 5px var(--cyan); padding: 0; }
+        #bpm-val::-webkit-inner-spin-button, #bpm-val::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        .oct-control { display: flex; align-items: center; background: rgba(0,0,0,0.4); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); gap: 10px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); }
+        .oct-btn { background: transparent; color: #fff; border: none; font-size: 16px; font-weight: bold; cursor: pointer; transition: color 0.2s; opacity: 0.5; }
+        .oct-btn:hover { opacity: 1; color: var(--cyan); filter: drop-shadow(0 0 10px var(--cyan)); }
+        #oct-val { color: #fff; font-family: monospace; font-size: 12px; font-weight: 800; width: 45px; text-align: center; letter-spacing: 1px; text-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+        .top-grid { display: grid; grid-template-columns: 1.3fr 0.9fr 1.1fr; gap: 20px; }
+        .glass-box { background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; box-shadow: inset 0 5px 15px rgba(0,0,0,0.4); padding: 18px; display: flex; flex-direction: column; transition: all 0.5s; }
+        
+        .knob-grid-3x2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; justify-items: center; row-gap: 20px; }
+        .knob-grid-2x2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; justify-items: center; row-gap: 20px; }
+        
+        /* Knobs & Arc Paths */
+        .knob-container { display: flex; flex-direction: column; align-items: center; width: 70px; }
+        .knob-wrapper { position: relative; width: 64px; height: 64px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        .knob-arc { position: absolute; inset: 0; transform: rotate(135deg); pointer-events: none; }
+        .arc-bg { fill: none; stroke: rgba(255,255,255,0.05); stroke-width: 4; stroke-linecap: round; }
+        .arc-value { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 150.8; stroke-dashoffset: 150.8; transition: stroke-dashoffset 0.1s ease-out; filter: none !important; }
+        .knob-dial { width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(from 180deg, #999, #eee, #999, #444, #999, #eee, #999); box-shadow: 0 5px 10px rgba(0,0,0,0.8), inset 0 2px 3px rgba(255,255,255,0.8); position: relative; z-index: 2; transform: rotate(-135deg); }
+        .knob-indicator { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; z-index: 3; }
+        
+        .knob-info { margin-top: 8px; text-align: center; width: 100%; }
+        .knob-title { color: #ccc; font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; text-shadow: 0 1px 2px #000; }
+
+        /* Sliders */
+        .v-slider { -webkit-appearance: none; width: 60px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; transform: rotate(-90deg); outline: none; margin: 30px 0; }
+        .v-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--slider-color); box-shadow: 0 0 10px var(--slider-color); cursor: pointer; }
+        .h-slider { -webkit-appearance: none; width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; margin: 5px 0; }
+        .h-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; border-radius: 2px; background: var(--slider-color); box-shadow: 0 0 10px var(--slider-color); cursor: pointer; }
+
+        /* Arpeggiator */
+        .arp-layout { display: flex; gap: 20px; align-items: center; width: 100%; height: 100%; }
+        .arp-buttons-col { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .arp-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+        .arp-label { color: rgba(255,255,255,0.5); font-size: 9px; font-weight: 700; letter-spacing: 1px; width: 40px; text-align: right; font-family: monospace; }
+        .btn { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 5px 0; border-radius: 4px; font-family: monospace; font-size: 10px; font-weight: 700; cursor: pointer; flex: 1; transition: 0.2s; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); }
+        .btn:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+        .btn.active { color: #fff; background: rgba(255,255,255,0.1); border-color: var(--cyan); box-shadow: inset 0 0 12px rgba(34, 211, 238, 0.5), 0 0 15px rgba(34, 211, 238, 0.3); text-shadow: 0 0 10px var(--cyan); }
+
+        /* Middle Row: Screen & Routing */
+        .middle-row { display: flex; gap: 20px; height: 120px; }
+        .screen-container { flex: 1.5; background: #030406; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 0 20px rgba(0,0,0,1); position: relative; overflow: hidden; padding: 5px; }
+        #osc-canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 8px var(--cyan)) drop-shadow(0 0 15px var(--cyan)); }
+        
+        .routing-box { flex: 1.2; justify-content: center; padding: 15px 25px; flex-direction: column; gap: 12px; align-items: center; }
+        .sound-selectors { display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; }
+        .sound-btn { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 10px 0; border-radius: 8px; font-family: 'Segoe UI', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); flex: 1; text-align: center; }
+        .sound-btn:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
+        .sound-btn.active { color: #fff; background: rgba(255,255,255,0.1); border-color: var(--cyan); box-shadow: inset 0 0 15px rgba(34, 211, 238, 0.4), 0 0 20px rgba(34, 211, 238, 0.3); text-shadow: 0 0 12px var(--cyan); }
+        
+        .scale-control select { background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 6px 10px; border-radius: 6px; font-family: monospace; font-size: 11px; font-weight: bold; outline: none; cursor: pointer; width: 100%; text-align: center; appearance: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); text-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+        /* Bottom Section: Wheels & Keyboard */
+        .bottom-section { display: flex; gap: 20px; height: 180px; min-height: 180px; }
+        .wheels { background: rgba(0,0,0,0.25); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 8px 20px rgba(0,0,0,0.6); display: flex; gap: 15px; align-items: center; justify-content: center; width: 110px; }
+        .wheel-container { display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; }
+        .wheel { width: 22px; flex-grow: 1; background: linear-gradient(to right, #111, #2a2a2a 50%, #111); border-radius: 4px; box-shadow: inset 0 0 10px rgba(0,0,0,1), 0 1px 2px rgba(255,255,255,0.1); position: relative; overflow: hidden; border: 1px solid #000; cursor: ns-resize; }
+        .wheel::after { content: ''; position: absolute; top: var(--wheel-pos, 50%); left: 0; width: 100%; height: 6px; background: rgba(255,255,255,0.8); transform: translateY(-50%); box-shadow: 0 0 12px #fff, 0 0 20px #fff; border-radius: 2px; }
+        .wheel-led { width: 8px; height: 8px; border-radius: 50%; background: #222; box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); margin-bottom: 2px; }
+        .wheel-led.active { background: var(--green); box-shadow: 0 0 15px var(--green), 0 0 30px var(--green); }
+        
+        .keyboard { flex-grow: 1; position: relative; display: flex; border-radius: 8px; background: #050505; padding: 4px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 5px 15px rgba(0,0,0,0.5); height: 100%; }
+        .key-white { flex: 1; background: linear-gradient(to bottom, #eee 0%, #ccc 100%); border: 1px solid #000; border-radius: 0 0 6px 6px; position: relative; z-index: 1; cursor: pointer; margin: 0 1px; box-shadow: inset 0 1px 2px rgba(255,255,255,0.8), 0 2px 5px rgba(0,0,0,0.3); transition: all 0.05s, backdrop-filter 0.5s; height: 100%; }
+        .key-black { position: absolute; top: 4px; width: 3.2%; height: 62%; background: linear-gradient(to bottom, #333 0%, #000 100%); border: 1px solid #000; border-radius: 0 0 4px 4px; z-index: 2; cursor: pointer; box-shadow: inset 0 1px 1px rgba(255,255,255,0.2), 2px 2px 5px rgba(0,0,0,0.6); transition: all 0.05s, backdrop-filter 0.5s; }
+        
+        /* MEGA KEYBOARD GLOW */
+        .key-white.active { background: linear-gradient(to bottom, #fff 0%, var(--active-color, var(--green)) 100%); box-shadow: inset 0 1px 10px rgba(0,0,0,0.2), 0 0 35px var(--active-glow, var(--green-glow)), 0 0 15px var(--active-glow, var(--green-glow)); border-color: #000; transform: translateY(2px); z-index: 3; }
+        .key-black.active { background: linear-gradient(to bottom, #222 0%, var(--active-color, var(--green)) 100%); box-shadow: inset 0 -1px 5px rgba(0,0,0,0.5), 0 0 35px var(--active-glow, var(--green-glow)), 0 0 15px var(--active-glow, var(--green-glow)); border-color: #000; transform: translateY(2px); }
+        .key-label { position: absolute; bottom: 12px; left: 0; width: 100%; text-align: center; font-family: monospace; font-size: 11px; font-weight: 700; color: rgba(0,0,0,0.3); pointer-events: none; transition: all 0.1s; }
+        .key-black .key-label { bottom: 8px; font-size: 9px; color: rgba(255,255,255,0.3); }
+        .key-white.active .key-label { color: #000; text-shadow: none; }
+        .key-black.active .key-label { color: #fff; text-shadow: 0 0 10px #fff; }
+
+        /* GLASS THEME OVERRIDES */
+        .theme-glass.synth-panel, .theme-glass.delay-panel { background: rgba(20, 25, 30, 0.35); backdrop-filter: blur(35px) saturate(150%); -webkit-backdrop-filter: blur(35px) saturate(150%); box-shadow: 0 30px 60px rgba(0,0,0,0.8), 0 0 30px rgba(165, 243, 252, 0.2), inset 0 0 15px rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); }
+        .theme-glass .glass-box, .theme-glass .routing-box, .theme-glass .wheels, .theme-glass .delay-module { background: rgba(165, 243, 252, 0.03); border: 1px solid rgba(165, 243, 252, 0.15); box-shadow: inset 0 0 20px rgba(0,0,0,0.4), inset 0 1px 2px rgba(255,255,255,0.1); }
+        .theme-glass .module-title { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.7); border-bottom-color: rgba(165, 243, 252, 0.2); }
+        .theme-glass .arc-value { stroke: var(--glass-cyan) !important; filter: none !important; }
+        .theme-glass .knob-indicator { background-color: var(--glass-cyan) !important; box-shadow: 0 0 10px var(--glass-cyan), 0 0 20px var(--glass-cyan) !important; }
+        .theme-glass .knob-title { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,0.6); }
+        .theme-glass .btn.active, .theme-glass .sound-btn.active { color: #fff; background: rgba(165, 243, 252, 0.15); border-color: var(--glass-cyan); box-shadow: inset 0 0 15px rgba(165,243,252,0.4), 0 0 25px rgba(165,243,252,0.3); text-shadow: 0 0 12px var(--glass-cyan-bright), 0 0 20px var(--glass-cyan-bright); }
+        .theme-glass .btn:hover, .theme-glass .sound-btn:hover { color: #fff; border-color: rgba(165, 243, 252, 0.5); }
+        .theme-glass .screen-container { border-color: rgba(165, 243, 252, 0.4); box-shadow: inset 0 0 40px rgba(0,0,0,0.9), 0 0 20px rgba(165, 243, 252, 0.15); }
+        .theme-glass .wheel::after { background: rgba(165, 243, 252, 0.9); box-shadow: 0 0 12px var(--glass-cyan), 0 0 20px var(--glass-cyan); }
+        .theme-glass .wheel-led.active { background: var(--glass-cyan); box-shadow: 0 0 15px var(--glass-cyan), 0 0 30px var(--glass-cyan); }
+        .theme-glass .keyboard { background: rgba(0,0,0,0.3); border: 1px solid rgba(165, 243, 252, 0.2); }
+        .theme-glass .key-white { background: linear-gradient(to bottom, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.3) 100%); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.3); }
+        .theme-glass .key-black { background: linear-gradient(to bottom, rgba(30,30,30,0.7) 0%, rgba(0,0,0,0.9) 100%); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.15); }
+        .theme-glass .key-white.active, .theme-glass .key-black.active { background: linear-gradient(to bottom, rgba(255,255,255,0.8) 0%, var(--glass-cyan-glow) 100%); box-shadow: inset 0 1px 10px rgba(0,0,0,0.1), 0 0 35px var(--glass-cyan-glow), 0 0 15px var(--glass-cyan-glow); border-color: var(--glass-cyan); }
+        .theme-glass .key-label { color: rgba(255,255,255,0.6); }
+        .theme-glass .key-black .key-label { color: rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+    
+    <div class="bg-orbs" id="bg-orbs"></div>
+    
+    <div class="studio-wrapper">
+        <div class="studio-desk" id="studio-desk">
+            
+            <!-- MAIN SYNTH PANEL (Left) -->
+            <div class="synth-panel theme-glass" id="main-panel">
+                <div class="header">
+                    <div class="header-left">
+                        <div class="tempo-control">
+                            <span class="tempo-label">BPM</span>
+                            <input type="number" id="bpm-val" value="120" min="40" max="300" />
+                        </div>
+                        <div class="oct-control">
+                            <button class="oct-btn" id="oct-down">-</button>
+                            <span id="oct-val">OCT 0</span>
+                            <button class="oct-btn" id="oct-up">+</button>
+                        </div>
+                    </div>
+                    <div class="header-center">
+                        <button id="theme-toggle" class="theme-circle-btn">O</button>
+                    </div>
+                    <div class="header-right">
+                        <div class="scale-control" style="width: 170px;">
+                            <select id="scale-select">
+                                <option value="chromatic">CHROMATIC (OFF)</option>
+                                <option value="major">MAJOR SCALE</option>
+                                <option value="minor">MINOR SCALE</option>
+                                <option value="pentatonic">PENTATONIC</option>
+                                <option value="blues">BLUES SCALE</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="top-grid">
+                    <div class="glass-box">
+                        <div class="module-title">SHAPING</div>
+                        <div class="knob-grid-3x2">
+                            <div class="knob-container" id="k-atk" data-val="0.05" data-min="0" data-max="2" data-color="var(--green)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Attack</div></div></div>
+                            <div class="knob-container" id="k-rel" data-val="0.4" data-min="0" data-max="3" data-color="var(--cyan)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Release</div></div></div>
+                            <div class="knob-container" id="k-spr" data-val="0" data-min="0" data-max="50" data-color="var(--orange)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Spread</div></div></div>
+                            <div class="knob-container" id="k-cut" data-val="20000" data-min="200" data-max="20000" data-color="var(--cyan)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Cutoff</div></div></div>
+                            <div class="knob-container" id="k-res" data-val="0" data-min="0" data-max="20" data-color="var(--cyan)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Res</div></div></div>
+                            <div class="knob-container" id="k-vol" data-val="0.7" data-min="0" data-max="1" data-color="var(--blue)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Volume</div></div></div>
+                        </div>
+                    </div>
+                    
+                    <div class="glass-box">
+                        <div class="module-title">EFFECTS RACK</div>
+                        <div class="knob-grid-2x2">
+                            <div class="knob-container" id="k-rev" data-val="0" data-min="0" data-max="1" data-color="var(--purple)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Space</div></div></div>
+                            <div class="knob-container" id="k-drv" data-val="0" data-min="0" data-max="1" data-color="var(--red)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Drive</div></div></div>
+                            <div class="knob-container" id="k-eqL" data-val="0" data-min="-15" data-max="15" data-color="var(--yellow)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Low EQ</div></div></div>
+                            <div class="knob-container" id="k-eqH" data-val="0" data-min="-15" data-max="15" data-color="var(--yellow)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">High EQ</div></div></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-box">
+                        <div class="module-title">ARPEGGIATOR</div>
+                        <div class="arp-layout">
+                            <div class="knob-container" id="k-arp" data-val="0.5" data-min="0" data-max="1" data-color="var(--orange)"><div class="knob-wrapper"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial"><div class="knob-indicator"></div></div></div><div class="knob-info"><div class="knob-title">Div</div></div></div>
+                            <div class="arp-buttons-col">
+                                <div class="arp-row"><button class="btn" id="btn-arp-on">ARP ON</button><button class="btn" id="btn-arp-latch">LATCH</button></div>
+                                <div class="arp-row" id="arp-modes"><span class="arp-label">MODE</span><button class="btn active" data-mode="up">↑</button><button class="btn" data-mode="down">↓</button><button class="btn" data-mode="updown">↑↓</button><button class="btn" data-mode="random">RND</button></div>
+                                <div class="arp-row" id="arp-octs"><span class="arp-label">OCTS</span><button class="btn active" data-oct="1">1</button><button class="btn" data-oct="2">2</button><button class="btn" data-oct="3">3</button><button class="btn" data-oct="4">4</button></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="middle-row">
+                    <div class="screen-container">
+                        <canvas id="osc-canvas"></canvas>
+                    </div>
+                    <div class="glass-box routing-box">
+                        <div class="module-title" style="margin-bottom: 5px; width: 100%;">ENGINES</div>
+                        <div class="sound-selectors" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; width: 100%;">
+                            <button class="sound-btn active" data-sound="bass">BASS</button>
+                            <button class="sound-btn" data-sound="lead">LEAD</button>
+                            <button class="sound-btn" data-sound="pads">PADS</button>
+                        </div>
+                        <div class="sound-selectors" style="display: flex; justify-content: center; gap: 10px; width: 100%; margin-top: 5px;">
+                            <button class="sound-btn" data-sound="bells" style="flex: 0.8;">BELLS</button>
+                            <button class="sound-btn" data-sound="pluck" style="flex: 0.8;">PLUCK</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bottom-section">
+                    <div class="wheels">
+                        <div class="wheel-container">
+                            <div class="wheel" id="wheel-filter" style="--wheel-pos: 100%;"></div>
+                            <div class="wheel-led" id="midi-led2"></div>
+                            <div style="font-size:8px; color:rgba(255,255,255,0.4); font-family:monospace; font-weight:bold; letter-spacing:1px; margin-top:-5px;">FILT</div>
+                        </div>
+                        <div class="wheel-container">
+                            <div class="wheel" id="wheel-pitch" style="--wheel-pos: 50%;"></div>
+                            <div class="wheel-led" id="midi-led1"></div>
+                            <div style="font-size:8px; color:rgba(255,255,255,0.4); font-family:monospace; font-weight:bold; letter-spacing:1px; margin-top:-5px;">PTCH</div>
+                        </div>
+                    </div>
+                    <div class="keyboard" id="keyboard"></div>
+                </div>
+            </div>
+
+            <!-- ADVANCED DELAY PANEL (Right) -->
+            <div class="delay-panel theme-glass" id="delay-panel">
+                <div class="header">
+                    <div class="module-title" style="margin: 0; padding: 0; border: none; font-size: 14px; text-align: center; width: 100%; letter-spacing: 6px;">ADVANCED DELAY</div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <!-- TIMING -->
+                    <div class="glass-box" style="padding: 15px; display: flex; flex-direction: column; gap: 10px;">
+                        <div class="module-title">TIMING</div>
+                        <div style="display:flex; justify-content: space-between; align-items:center;">
+                            <button class="btn active" id="btn-dly-sync" style="flex:0.3; padding: 15px 5px; font-size:10px; border-color:var(--cyan); color:#fff; text-shadow:0 0 5px var(--cyan);">SYNC 🎵</button>
+                            <div class="knob-container" id="k-dly-time" data-val="0.75" data-min="0" data-max="1" data-color="var(--cyan)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;">
+                                    <svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg>
+                                    <div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div>
+                                </div>
+                                <div class="knob-info"><div class="knob-title" id="lbl-dly-time" style="font-size:10px;">1/8D</div></div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:5px; flex:0.3;">
+                                <select id="dly-note-sel" class="time-sig-select" style="font-size: 10px; padding: 2px; background: rgba(0,0,0,0.5); border-radius: 4px;">
+                                    <option value="0.125">1/32</option>
+                                    <option value="0.25">1/16</option>
+                                    <option value="0.5">1/8</option>
+                                    <option value="0.75" selected>1/8D</option>
+                                    <option value="1.0">1/4</option>
+                                    <option value="1.5">1/4D</option>
+                                    <option value="2.0">1/2</option>
+                                </select>
+                                <button class="btn" id="btn-dly-div2" style="font-size:9px;">: 2</button>
+                                <button class="btn" id="btn-dly-mul2" style="font-size:9px;">x 2</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- FEEDBACK & OUTPUT -->
+                    <div class="glass-box" style="padding: 15px; display: flex; flex-direction: row; justify-content: space-around;">
+                        <div style="display:flex; flex-direction:column; align-items:center;">
+                            <div class="module-title">FEEDBACK</div>
+                            <div class="knob-container" id="k-dly-fb" data-val="0.6" data-min="0" data-max="1.2" data-color="var(--green)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;">
+                                    <svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg>
+                                    <div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div>
+                                </div>
+                                <button class="btn" id="btn-dly-freeze" style="font-size: 9px; padding: 4px 10px; margin-top:10px;">FREEZE</button>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; align-items:center; position:relative;">
+                            <div class="module-title">OUTPUT</div>
+                            <div style="display:flex; gap: 15px; height: 75px; align-items:flex-end;">
+                                <div style="display:flex; flex-direction:column; align-items:center;">
+                                    <span style="font-size:8px; color:#888; font-family:monospace; margin-bottom:2px;">DRY</span>
+                                    <input type="range" id="sl-dry" min="0" max="1" step="0.01" value="0.8" class="v-slider" style="--slider-color: var(--green);">
+                                </div>
+                                <div style="display:flex; flex-direction:column; align-items:center;">
+                                    <span style="font-size:8px; color:#888; font-family:monospace; margin-bottom:2px;">WET</span>
+                                    <input type="range" id="sl-wet" min="0" max="1" step="0.01" value="0.5" class="v-slider" style="--slider-color: var(--green);">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CHARACTER -->
+                    <div class="glass-box" style="padding: 15px; grid-column: span 2;">
+                        <div class="module-title">CHARACTER</div>
+                        <div style="display:flex; justify-content: space-around; align-items: center;">
+                            <div class="knob-container" id="k-dly-clip" data-val="0" data-min="-20" data-max="20" data-color="var(--cyan)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">Clip</div></div>
+                            </div>
+                            <div class="knob-container" id="k-dly-spread" data-val="0" data-min="0" data-max="100" data-color="var(--cyan)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">Spread</div></div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:10px; flex: 0.6; align-items: center;">
+                                <div style="text-align:center; width: 100%;">
+                                    <span style="font-size:9px; color:#888; font-family:monospace;">TAPE HEAD MODE</span>
+                                    <div style="display:flex; background:rgba(0,0,0,0.5); border-radius:4px; overflow:hidden; margin-top:5px;">
+                                        <button class="btn active" id="btn-tape-clean" style="border:none; border-radius:0; padding: 4px 10px;">CLEAN</button>
+                                        <button class="btn" id="btn-tape-diff" style="border:none; border-radius:0; padding: 4px 10px;">DIFFUSE</button>
+                                    </div>
+                                </div>
+                                <div style="display:flex; flex-direction:column; width: 100%; gap: 5px;">
+                                    <div style="display:flex; justify-content:space-between; font-size:8px; color:var(--green); font-family:monospace;">
+                                        <span id="lbl-lowcut">Low Cut 390Hz</span>
+                                        <span id="lbl-highcut">High Cut 3900Hz</span>
+                                    </div>
+                                    <div style="display: flex; gap: 10px;">
+                                        <input type="range" id="sl-lowcut" min="20" max="2000" value="390" class="h-slider" style="--slider-color: var(--green);">
+                                        <input type="range" id="sl-highcut" min="1000" max="20000" value="3900" class="h-slider" style="--slider-color: var(--green);">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODULATION -->
+                    <div class="glass-box" style="padding: 15px; grid-column: span 2;">
+                        <div class="module-title">MODULATION</div>
+                        <div style="display:flex; justify-content: space-around; width: 100%;">
+                            <div class="knob-container" id="k-mod-rate" data-val="0.2" data-min="0" data-max="10" data-color="var(--green)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">LFO Rate</div></div>
+                            </div>
+                            <div class="knob-container" id="k-mod-int" data-val="0" data-min="0" data-max="100" data-color="var(--green)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">LFO Int</div></div>
+                            </div>
+                            <div class="knob-container" id="k-flut-rate" data-val="0" data-min="0" data-max="50" data-color="var(--green)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">Flut Rate</div></div>
+                            </div>
+                            <div class="knob-container" id="k-flut-int" data-val="0" data-min="0" data-max="100" data-color="var(--green)">
+                                <div class="knob-wrapper" style="width: 54px; height: 54px;"><svg class="knob-arc" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" class="arc-bg"></circle><circle cx="30" cy="30" r="24" class="arc-value"></circle></svg><div class="knob-dial" style="width: 36px; height: 36px;"><div class="knob-indicator"></div></div></div>
+                                <div class="knob-info"><div class="knob-title" style="font-size:9px;">Flut Int</div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    // Execute all logic safely after the DOM is fully constructed
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- 1. GLOBAL STATE & VARIABLES ---
+        let init = false; 
+        let actx;
+        let isAudioUnlocked = false;
+        let isGlass = true;
+        let isFrozen = false;
+        let dlySync = true;
+        let delayMode = 'mono';
+        let currentBpm = 120;
+        let arpRateMs = (60000 / currentBpm) * Math.pow(0.5, 0.5 * 3);
+        let arpOn = false, arpLatch = false, arpMode = 'up', arpOctaves = 1, arpTimer = null, arpIndex = 0;
+        let currentPitchBend = 0, currentFilterWheel = 0, currentSound = 'bass', filterType = 'lowpass', globalOctave = 0;
+        
+        let masterGain, tremoloGain, globalFilter, eqL, eqH, reverb, revGain, analyser;
+        let distortion, delayNodeL, delayNodeR, fbNodeL, fbNodeR, filterLPL, filterHPL, filterLPR, filterHPR, dlyWetGain, dlyDryGain, pannerL, pannerR, dlyInputGain, dlyLfo, dlyLfoGain, flutterLfo, flutterGain;
+        const oscs = {}; 
+        const prm = { a:0.05, r:0.4, v:0.7, spread: 0 }; 
+
+        const delaySyncModes = [
+            { label: '1/32', mult: 0.125 }, { label: '1/16', mult: 0.25 }, { label: '1/8', mult: 0.5 }, 
+            { label: '1/8D', mult: 0.75 }, { label: '1/4', mult: 1.0 }, { label: '1/4D', mult: 1.5 }, { label: '1/2', mult: 2.0 }
+        ];
+
+        const keyColors = [{c:'#4ade80',g:'rgba(74,222,128,0.9)'}, {c:'#22d3ee',g:'rgba(34,211,238,0.9)'}, {c:'#3b82f6',g:'rgba(59,130,246,0.9)'}, {c:'#a855f7',g:'rgba(168,85,247,0.9)'}, {c:'#ec4899',g:'rgba(236,72,153,0.9)'}, {c:'#facc15',g:'rgba(250,204,21,0.9)'}, {c:'#ef4444',g:'rgba(239,68,68,0.9)'}];
+        const orbColorsOriginal = ['rgba(74,222,128,0.9)', 'rgba(34,211,238,0.9)', 'rgba(59,130,246,0.9)', 'rgba(168,85,247,0.9)', 'rgba(236,72,153,0.9)', 'rgba(250,204,21,0.9)', 'rgba(239,68,68,0.9)'];
+        const orbColorsGlass = ['rgba(165, 243, 252, 0.7)', 'rgba(56, 189, 248, 0.6)', 'rgba(255, 255, 255, 0.5)', 'rgba(125, 211, 252, 0.6)'];
+        const activeOrbs = {};
+
+        // DOM Elements
+        const orbsContainer = document.getElementById('bg-orbs');
+        const btnTheme = document.getElementById('theme-toggle');
+        const mainPanel = document.getElementById('main-panel');
+        const delayPanel = document.getElementById('delay-panel');
+        const canvas = document.getElementById('osc-canvas'); 
+        const ctx = canvas ? canvas.getContext('2d') : null;
+
+        // --- 2. VISUAL UTILS ---
+        function resizeUI() {
+            const desk = document.getElementById('studio-desk');
+            if(!desk) return;
+            const scaleX = window.innerWidth / 1550;
+            const scaleY = window.innerHeight / 850;
+            const finalScale = Math.min(scaleX, scaleY, 1) * 0.95; 
+            desk.style.transform = `scale(${finalScale})`;
+        }
+        window.addEventListener('resize', resizeUI);
+        resizeUI(); 
+
+        if (orbsContainer) orbsContainer.style.opacity = '1';
+        
+        if (btnTheme) {
+            btnTheme.addEventListener('click', () => { 
+                isGlass = !isGlass; 
+                if(mainPanel) mainPanel.classList.toggle('theme-glass', isGlass); 
+                if(delayPanel) delayPanel.classList.toggle('theme-glass', isGlass); 
+                if(isGlass) { btnTheme.innerText = 'O'; btnTheme.classList.remove('dark-mode'); } 
+                else { btnTheme.innerText = 'X'; btnTheme.classList.add('dark-mode'); }
+                
+                document.querySelectorAll('.knob-container').forEach(k => {
+                    let v = parseFloat(k.dataset.val), min = parseFloat(k.dataset.min), max = parseFloat(k.dataset.max);
+                    updateK(k, (v - min)/(max - min));
+                });
+            });
+        }
+
+        function createOrb(nId) { 
+            if(!orbsContainer) return;
+            const colors = isGlass ? orbColorsGlass : orbColorsOriginal; 
+            const color = colors[Math.floor(Math.random()*colors.length)];
+            const o = document.createElement('div'); o.className='orb'; 
+            const s = Math.random()*500+700; 
+            o.style.width=`${s}px`; o.style.height=`${s}px`; 
+            o.style.left=`calc(${Math.random()*100}% - ${s/2}px)`; o.style.top=`calc(${Math.random()*100}% - ${s/2}px)`; 
+            o.style.background=`radial-gradient(circle, ${color} 10%, transparent 80%)`; 
+            orbsContainer.appendChild(o); 
+            requestAnimationFrame(()=>{ 
+                o.style.opacity='1'; o.style.transform=`scale(2) translate(${(Math.random()-0.5)*300}px, ${(Math.random()-0.5)*300}px)`; 
+            }); 
+            activeOrbs[nId]=o; 
+        }
+        
+        function removeOrb(nId) { 
+            const o = activeOrbs[nId]; 
+            if(o){ o.style.opacity='0'; setTimeout(()=>o.remove(),800); delete activeOrbs[nId]; } 
+        }
+
+        function applyKeyColor(keyEl) { 
+            if (!keyEl) return; 
+            const c = isGlass ? {c: '#a5f3fc', g: 'rgba(165, 243, 252, 0.6)'} : keyColors[Math.floor(Math.random() * keyColors.length)]; 
+            keyEl.style.setProperty('--active-color', c.c); keyEl.style.setProperty('--active-glow', c.g); 
+            keyEl.classList.add('active'); 
+        }
+
+        // --- 3. CORE AUDIO FUNCTIONS ---
+        function unlockAudio(e) {
+            if (e && e.target && e.target.tagName && (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'select')) return;
+            if (isAudioUnlocked) return;
+            isAudioUnlocked = true;
+            if(!actx) initAud(); else if(actx.state === 'suspended') actx.resume();
+        }
+        window.addEventListener('keydown', unlockAudio, {capture: true, once: true});
+        window.addEventListener('mousedown', unlockAudio, {capture: true, once: true});
+        window.addEventListener('touchstart', unlockAudio, {capture: true, once: true});
+
+        function createReverbIR() {
+            let len = actx.sampleRate * 2.5; let imp = actx.createBuffer(2, len, actx.sampleRate);
+            for (let i = 0; i < 2; i++) { let chan = imp.getChannelData(i); for (let j = 0; j < len; j++) chan[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / len, 4); }
+            let conv = actx.createConvolver(); conv.buffer = imp; return conv;
+        }
+
+        // THE FIX: Returns a completely flat pass-through linear curve when Drive is at 0!
+        function makeDistortionCurve(amount) {
+            let k = typeof amount === 'number' ? amount : 50; 
+            if(k <= 0) return null; // PERFECTLY BYPASSES WAVESHAPER, PREVENTS AUDIO MUTING
+            
+            let n_samples = 44100; let curve = new Float32Array(n_samples); let deg = Math.PI / 180; let x;
+            for (let i = 0; i < n_samples; ++i ) { x = i * 2 / n_samples - 1; curve[i] = ( 3 + k ) * x * 20 * deg / ( Math.PI + k * Math.abs(x) ); }
+            return curve;
+        }
+
+        function initAud() { 
+            actx = new(window.AudioContext||window.webkitAudioContext)(); 
+            masterGain = actx.createGain(); masterGain.gain.value = prm.v;
+            tremoloGain = actx.createGain(); tremoloGain.gain.value = 1;
+            
+            globalFilter = actx.createBiquadFilter(); globalFilter.type = filterType; 
+            eqL = actx.createBiquadFilter(); eqL.type = 'lowshelf'; eqL.frequency.value = 200; 
+            const kEQL = document.getElementById('k-eqL'); if(kEQL) eqL.gain.value = parseFloat(kEQL.dataset.val);
+            
+            eqH = actx.createBiquadFilter(); eqH.type = 'highshelf'; eqH.frequency.value = 3000; 
+            const kEQH = document.getElementById('k-eqH'); if(kEQH) eqH.gain.value = parseFloat(kEQH.dataset.val);
+            
+            distortion = actx.createWaveShaper(); 
+            const kDrv = document.getElementById('k-drv'); if(kDrv) distortion.curve = makeDistortionCurve(parseFloat(kDrv.dataset.val)*100);
+            
+            dlyInputGain = actx.createGain(); dlyInputGain.gain.value = 1;
+            delayNodeL = actx.createDelay(5.0); delayNodeR = actx.createDelay(5.0);
+            if (actx.createStereoPanner) { pannerL = actx.createStereoPanner(); pannerR = actx.createStereoPanner(); } 
+            else { pannerL = actx.createPanner(); pannerL.panningModel = 'equalpower'; pannerR = actx.createPanner(); pannerR.panningModel = 'equalpower'; }
+            
+            fbNodeL = actx.createGain(); fbNodeR = actx.createGain();
+            const kDlyFb = document.getElementById('k-dly-fb');
+            if(kDlyFb) { fbNodeL.gain.value = parseFloat(kDlyFb.dataset.val); fbNodeR.gain.value = fbNodeL.gain.value; }
+            
+            dlyLfo = actx.createOscillator(); 
+            const kModRate = document.getElementById('k-mod-rate'); if(kModRate) dlyLfo.frequency.value = parseFloat(kModRate.dataset.val);
+            
+            dlyLfoGain = actx.createGain(); 
+            const kModInt = document.getElementById('k-mod-int'); if(kModInt) dlyLfoGain.gain.value = parseFloat(kModInt.dataset.val)/10000;
+            
+            dlyLfo.connect(dlyLfoGain); dlyLfoGain.connect(delayNodeL.delayTime); dlyLfoGain.connect(delayNodeR.delayTime); dlyLfo.start();
+            
+            flutterLfo = actx.createOscillator(); 
+            const kFlutRate = document.getElementById('k-flut-rate'); if(kFlutRate) flutterLfo.frequency.value = parseFloat(kFlutRate.dataset.val);
+            
+            flutterGain = actx.createGain(); 
+            const kFlutInt = document.getElementById('k-flut-int'); if(kFlutInt) flutterGain.gain.value = parseFloat(kFlutInt.dataset.val)/50000;
+            
+            flutterLfo.connect(flutterGain); flutterGain.connect(delayNodeL.delayTime); flutterGain.connect(delayNodeR.delayTime); flutterLfo.start();
+            
+            filterLPL = actx.createBiquadFilter(); filterLPL.type = 'lowpass'; 
+            const slHighcut = document.getElementById('sl-highcut'); if(slHighcut) filterLPL.frequency.value = parseFloat(slHighcut.value);
+            
+            filterHPL = actx.createBiquadFilter(); filterHPL.type = 'highpass'; 
+            const slLowcut = document.getElementById('sl-lowcut'); if(slLowcut) filterHPL.frequency.value = parseFloat(slLowcut.value);
+            
+            filterLPR = actx.createBiquadFilter(); filterLPR.type = 'lowpass'; filterLPR.frequency.value = filterLPL.frequency.value;
+            filterHPR = actx.createBiquadFilter(); filterHPR.type = 'highpass'; filterHPR.frequency.value = filterHPL.frequency.value;
+            
+            dlyWetGain = actx.createGain(); 
+            const slWet = document.getElementById('sl-wet'); if(slWet) dlyWetGain.gain.value = slWet.value; 
+            
+            dlyDryGain = actx.createGain(); 
+            const slDry = document.getElementById('sl-dry'); if(slDry) dlyDryGain.gain.value = slDry.value;
+            
+            reverb = createReverbIR(); revGain = actx.createGain(); 
+            const kRev = document.getElementById('k-rev'); if(kRev) revGain.gain.value = parseFloat(kRev.dataset.val)*2; 
+            reverb.connect(revGain);
+            
+            analyser = actx.createAnalyser(); analyser.fftSize = 1024;
+
+            // Signal Graph Wiring
+            globalFilter.connect(eqL); eqL.connect(eqH); eqH.connect(distortion); distortion.connect(tremoloGain);
+            tremoloGain.connect(dlyDryGain); dlyDryGain.connect(masterGain);
+            tremoloGain.connect(dlyInputGain); dlyInputGain.connect(delayNodeL); delayNodeL.connect(filterLPL); filterLPL.connect(filterHPL);
+            filterHPL.connect(pannerL); pannerL.connect(dlyWetGain); filterHPL.connect(fbNodeL); 
+            dlyInputGain.connect(delayNodeR); delayNodeR.connect(filterLPR); filterLPR.connect(filterHPR);
+            filterHPR.connect(pannerR); pannerR.connect(dlyWetGain); filterHPR.connect(fbNodeR);
+            dlyWetGain.connect(masterGain);
+            tremoloGain.connect(reverb); revGain.connect(masterGain);
+            masterGain.connect(analyser); analyser.connect(actx.destination);
+
+            init = true; 
+            applyDelayMode();
+            updateFilterCutoff(); 
+            updateTempoSettings();
+            if(actx.state==='suspended') actx.resume(); 
+            drawOscilloscope();
+        }
+
+        function applyDelayMode() {
+            if(!init) return;
+            try { fbNodeL.disconnect(); fbNodeR.disconnect(); } catch(e){}
+            let panLVal = delayMode === 'mono' ? 0 : -0.8; let panRVal = delayMode === 'mono' ? 0 : 0.8;
+            if (pannerL.pan) { pannerL.pan.value = panLVal; pannerR.pan.value = panRVal; } 
+            else { pannerL.setPosition(panLVal, 0, 1 - Math.abs(panLVal)); pannerR.setPosition(panRVal, 0, 1 - Math.abs(panRVal)); }
+            if (delayMode === 'mono') { fbNodeL.connect(delayNodeL); fbNodeR.connect(delayNodeR); } 
+            else { fbNodeL.connect(delayNodeR); fbNodeR.connect(delayNodeL); }
+        }
+
+        function updateFilterCutoff() {
+            if(!init || !globalFilter) return;
+            let cutKnob = document.getElementById('k-cut');
+            let baseCutoff = cutKnob ? parseFloat(cutKnob.dataset.val) : 20000;
+            let targetFreq = Math.max(20, baseCutoff * (1 - currentFilterWheel * 0.95));
+            globalFilter.frequency.setTargetAtTime(targetFreq, actx.currentTime, 0.05);
+        }
+
+        function updateTempoSettings() {
+            const arpKnobVal = parseFloat(document.getElementById('k-arp').dataset.val);
+            arpRateMs = (60000 / currentBpm) * Math.pow(0.5, arpKnobVal * 3);
+            const dlyKnob = document.getElementById('k-dly-time');
+            let v = parseFloat(dlyKnob.dataset.val); updateDelayTimeLogic(v);
+        }
+
+        function updateDelayTimeLogic(v) {
+            let lbl = document.getElementById('lbl-dly-time');
+            if(dlySync) {
+                let sel = document.getElementById('dly-note-sel');
+                if(sel && lbl) { lbl.innerText = sel.options[sel.selectedIndex].text; }
+                let idx = Math.round(v * (delaySyncModes.length - 1)); let mode = delaySyncModes[idx];
+                if(init && delayNodeL && delayNodeR) {
+                    let t = (60 / currentBpm) * mode.mult; let safeT = Math.min(t, 2.8);
+                    delayNodeL.delayTime.setTargetAtTime(safeT, actx.currentTime, 0.05); delayNodeR.delayTime.setTargetAtTime(safeT, actx.currentTime, 0.05);
+                }
+            } else {
+                let t = 0.01 + (v * 1.99); 
+                if (lbl) lbl.innerText = Math.round(t*1000) + 'ms';
+                if(init && delayNodeL && delayNodeR) { delayNodeL.delayTime.setTargetAtTime(t, actx.currentTime, 0.05); delayNodeR.delayTime.setTargetAtTime(t, actx.currentTime, 0.05); }
+            }
+        }
+
+        function playN(targetNote, id) { 
+            if(!init) unlockAudio(); 
+            if(!actx) return; // Fail safe
+            
+            if(oscs[id]) return; createOrb(id); 
+            
+            const scaleSelect = document.getElementById('scale-select');
+            const scales = { chromatic: [0,1,2,3,4,5,6,7,8,9,10,11], major: [0,2,4,5,7,9,11], minor: [0,2,3,5,7,8,10], pentatonic: [0,3,5,7,10], blues: [0,3,4,5,7,10] };
+            let s = scaleSelect ? scaleSelect.value : 'chromatic'; 
+            let finalNote = targetNote;
+            if (s !== 'chromatic') {
+                let octave = Math.floor(targetNote / 12); let pc = targetNote % 12; let arr = scales[s];
+                let closest = arr.reduce((a, b) => Math.abs(b - pc) < Math.abs(a - pc) ? b : a); finalNote = (octave * 12) + closest;
+            }
+            finalNote = finalNote + (globalOctave * 12);
+            let f = 440 * Math.pow(2, (finalNote - 69) / 12);
+            
+            const g = actx.createGain(); const nodes = [];
+            
+            if (currentSound === 'bass') {
+                let o1 = actx.createOscillator(); o1.type = 'sawtooth'; let o2 = actx.createOscillator(); o2.type = 'square'; let o3 = actx.createOscillator(); o3.type = 'sine'; 
+                let gain1 = actx.createGain(); gain1.gain.value = 0.4; let gain2 = actx.createGain(); gain2.gain.value = 0.4; let gain3 = actx.createGain(); gain3.gain.value = 0.8;
+                let bassFilter = actx.createBiquadFilter(); bassFilter.type = 'lowpass'; bassFilter.frequency.setValueAtTime(3000, actx.currentTime); bassFilter.frequency.exponentialRampToValueAtTime(200, actx.currentTime + 0.2);
+                o1.detune.value = prm.spread; o2.detune.value = -prm.spread;
+                o1.connect(gain1); o2.connect(gain2); gain1.connect(bassFilter); gain2.connect(bassFilter); bassFilter.connect(g); o3.connect(gain3); gain3.connect(g);
+                o1.start(); o2.start(); o3.start(); o1.baseFreq = f; o2.baseFreq = f; o3.baseFreq = f / 2; nodes.push(o1, o2, o3); 
+            } 
+            else if (currentSound === 'lead') {
+                let o1 = actx.createOscillator(); o1.type = 'square'; let o2 = actx.createOscillator(); o2.type = 'sawtooth'; let o3 = actx.createOscillator(); o3.type = 'square';
+                o1.detune.value = 10 + prm.spread; o2.detune.value = -10 - prm.spread;
+                let gain1 = actx.createGain(); gain1.gain.value = 0.33; let gain2 = actx.createGain(); gain2.gain.value = 0.33; let gain3 = actx.createGain(); gain3.gain.value = 0.33;
+                o1.connect(gain1); gain1.connect(g); o2.connect(gain2); gain2.connect(g); o3.connect(gain3); gain3.connect(g);
+                o1.start(); o2.start(); o3.start(); o1.baseFreq = f; o2.baseFreq = f; o3.baseFreq = f * 2; nodes.push(o1, o2, o3);
+            } 
+            else if (currentSound === 'pads') {
+                let o1 = actx.createOscillator(); o1.type = 'sawtooth'; let o2 = actx.createOscillator(); o2.type = 'sawtooth'; let o3 = actx.createOscillator(); o3.type = 'triangle';
+                o1.detune.value = 15 + prm.spread; o2.detune.value = -15 - prm.spread;
+                let padFilter = actx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 1200; 
+                let gain1 = actx.createGain(); gain1.gain.value = 0.3; let gain2 = actx.createGain(); gain2.gain.value = 0.3; let gain3 = actx.createGain(); gain3.gain.value = 0.4;
+                o1.connect(gain1); o2.connect(gain2); o3.connect(gain3); gain1.connect(padFilter); gain2.connect(padFilter); gain3.connect(padFilter); padFilter.connect(g);
+                let padLfo = actx.createOscillator(); padLfo.frequency.value = 0.5; let padLfoGain = actx.createGain(); padLfoGain.gain.value = 400; padLfo.connect(padLfoGain); padLfoGain.connect(padFilter.frequency); padLfo.start();
+                o1.start(); o2.start(); o3.start(); o1.baseFreq = f; o2.baseFreq = f; o3.baseFreq = f; nodes.push(o1, o2, o3, padLfo);
+            }
+            else if (currentSound === 'bells') {
+                let o1 = actx.createOscillator(); o1.type = 'sine'; let o2 = actx.createOscillator(); o2.type = 'sine'; let o3 = actx.createOscillator(); o3.type = 'sine';
+                o1.detune.value = prm.spread; o2.detune.value = -prm.spread;
+                let gain1 = actx.createGain(); gain1.gain.value = 0.5; let gain2 = actx.createGain(); gain2.gain.value = 0.3; let gain3 = actx.createGain(); gain3.gain.value = 0.2;
+                o1.connect(gain1); o2.connect(gain2); o3.connect(gain3); gain1.connect(g); gain2.connect(g); gain3.connect(g);
+                o1.start(); o2.start(); o3.start(); o1.baseFreq = f; o2.baseFreq = f * 2.02; o3.baseFreq = f * 4.04; nodes.push(o1, o2, o3);
+            }
+            else if (currentSound === 'pluck') {
+                let o1 = actx.createOscillator(); o1.type = 'square'; let o2 = actx.createOscillator(); o2.type = 'sawtooth';
+                o1.detune.value = prm.spread; o2.detune.value = -prm.spread;
+                let gain1 = actx.createGain(); gain1.gain.value = 0.5; let gain2 = actx.createGain(); gain2.gain.value = 0.5;
+                let pluckFilter = actx.createBiquadFilter(); pluckFilter.type = 'lowpass';
+                pluckFilter.frequency.setValueAtTime(8000, actx.currentTime); pluckFilter.frequency.exponentialRampToValueAtTime(200, actx.currentTime + 0.15);
+                o1.connect(gain1); o2.connect(gain2); gain1.connect(pluckFilter); gain2.connect(pluckFilter); pluckFilter.connect(g);
+                o1.start(); o2.start(); o1.baseFreq = f; o2.baseFreq = f; nodes.push(o1, o2);
+            }
+            
+            nodes.forEach(o => { if(o.baseFreq) { o.frequency.value = o.baseFreq * Math.pow(2, (currentPitchBend*2)/12); } });
+            
+            g.connect(globalFilter); g.gain.setValueAtTime(0, actx.currentTime); g.gain.linearRampToValueAtTime(1, actx.currentTime + prm.a); 
+            oscs[id] = { nodes: nodes, g: g }; 
+            
+            let led1 = document.getElementById('midi-led1');
+            if(led1) led1.classList.add('active'); 
+        }
+
+        function handleNoteOff(id) {
+            removeOrb(id); 
+            if(!oscs[id] || !actx) return; 
+            const {nodes, g} = oscs[id], now = actx.currentTime; 
+            g.gain.cancelScheduledValues(now); 
+            g.gain.setValueAtTime(g.gain.value, now); 
+            g.gain.linearRampToValueAtTime(0, now + prm.r); 
+            nodes.forEach(o => o.stop(now + prm.r)); 
+            delete oscs[id]; 
+            let led1 = document.getElementById('midi-led1');
+            if(led1) led1.classList.remove('active'); 
+        }
+
+        function updateK(c, pct) { 
+            const p = Math.max(0,Math.min(1,pct)); 
+            const dial = c.querySelector('.knob-dial');
+            if(dial) dial.style.transform=`rotate(${-135+(p*270)}deg)`; 
+            const color = c.dataset.color || 'var(--glass-cyan)';
+            
+            const arc = c.querySelector('.arc-value');
+            if(arc) { arc.style.strokeDashoffset=150.8-(113.1*p); if(!isGlass){ arc.style.stroke = color; } else { arc.style.stroke = ''; } }
+            const ind = c.querySelector('.knob-indicator');
+            if(ind) { if(!isGlass) { ind.style.backgroundColor = color; ind.style.boxShadow = `0 0 10px ${color}, 0 0 20px ${color}`; } else { ind.style.backgroundColor = ''; ind.style.boxShadow = ''; } }
+            
+            const v=parseFloat(c.dataset.min)+(p*(parseFloat(c.dataset.max)-parseFloat(c.dataset.min))); 
+            
+            if(c.id==='k-atk') prm.a=v; 
+            else if(c.id==='k-rel') prm.r=v; 
+            else if(c.id==='k-spr') prm.spread=v; 
+            else if(c.id==='k-arp') { arpRateMs = (60000 / currentBpm) * Math.pow(0.5, v * 3); } 
+            else if(c.id==='k-dly-time') { updateDelayTimeLogic(v); }
+            else if(c.id==='k-dly-lc') { let lbl = document.getElementById('lbl-lowcut'); if(lbl) lbl.innerText = `Low Cut ${Math.round(v)}Hz`; }
+            else if(c.id==='k-dly-hc') { let lbl = document.getElementById('lbl-highcut'); if(lbl) lbl.innerText = `High Cut ${Math.round(v)}Hz`; }
+            
+            if(init && actx) {
+                if(c.id==='k-vol') masterGain.gain.setTargetAtTime(v,actx.currentTime,0.05); 
+                else if(c.id==='k-cut') updateFilterCutoff(); 
+                else if(c.id==='k-res') globalFilter.Q.setTargetAtTime(v,actx.currentTime,0.05); 
+                else if(c.id==='k-rev') revGain.gain.setTargetAtTime(v*2, actx.currentTime, 0.05); 
+                else if(c.id==='k-drv') distortion.curve = makeDistortionCurve(v*100); 
+                else if(c.id==='k-eqL') eqL.gain.setTargetAtTime(v, actx.currentTime, 0.05); 
+                else if(c.id==='k-eqH') eqH.gain.setTargetAtTime(v, actx.currentTime, 0.05); 
+                else if(c.id==='k-dly-fb') { if(!isFrozen) { fbNodeL.gain.setTargetAtTime(v, actx.currentTime, 0.05); fbNodeR.gain.setTargetAtTime(v, actx.currentTime, 0.05); } }
+                else if(c.id==='k-dly-lc') { filterHPL.frequency.setTargetAtTime(v, actx.currentTime, 0.05); filterHPR.frequency.setTargetAtTime(v, actx.currentTime, 0.05); }
+                else if(c.id==='k-dly-hc') { filterLPL.frequency.setTargetAtTime(v, actx.currentTime, 0.05); filterLPR.frequency.setTargetAtTime(v, actx.currentTime, 0.05); }
+                else if(c.id==='k-mod-rate') dlyLfo.frequency.setTargetAtTime(v, actx.currentTime, 0.05); 
+                else if(c.id==='k-mod-int') dlyLfoGain.gain.setTargetAtTime(v/10000, actx.currentTime, 0.05); 
+                else if(c.id==='k-flut-rate') flutterLfo.frequency.setTargetAtTime(v, actx.currentTime, 0.05); 
+                else if(c.id==='k-flut-int') flutterGain.gain.setTargetAtTime(v/50000, actx.currentTime, 0.05); 
+            }
+            c.dataset.val=v; 
+        }
+
+        // --- 4. DOM & KEYBOARD SETUP ---
+        const kb = document.getElementById('keyboard'); 
+        const pck=['a','w','s','e','d','f','t','g','y','h','u','j','k','o','l','p',';','[',"'",']','\\','z','x','c','v']; 
+        let wC=0; for(let i=0;i<25;i++) if(![1,3,6,8,10].includes((48+i)%12)) wC++; 
+        let cW=0; const km={}; const pk=new Set();
+        let heldMidiNotes = new Set();
+        let latchedNotes = new Set();
+
+        if (kb) {
+            for(let i=0;i<25;i++){ 
+                const midi=48+i; const isB=[1,3,6,8,10].includes(midi%12);
+                const el=document.createElement('div'); el.className=isB?'key-black':'key-white'; el.dataset.midi=midi; 
+                el.innerHTML=`<div class="key-label">${pck[i].toUpperCase()}</div>`; 
+                if(isB){ el.style.left=`${(cW*(100/wC))-((100/wC)*0.35)}%`; el.style.width=`${(100/wC)*0.7}%`; } else { cW++; } 
+                
+                const st = () => { handleNoteRouteOn(midi); }; 
+                const en = () => { handleNoteRouteOff(midi); };
+                km[pck[i]] = { st, en };
+                
+                el.addEventListener('mousedown', (e) => { e.preventDefault(); st(); }); 
+                el.addEventListener('mouseup', (e) => { e.preventDefault(); en(); }); 
+                el.addEventListener('mouseleave', () => { if(el.classList.contains('active')) en(); }); 
+                kb.appendChild(el); 
+            }
+        }
+
+        // Apply UI Colors dynamically on load
+        document.querySelectorAll('.knob-container').forEach(k => {
+            let v = parseFloat(k.dataset.val), min = parseFloat(k.dataset.min), max = parseFloat(k.dataset.max);
+            updateK(k, (v - min)/(max - min));
+        });
+
+        // --- 4. ARPEGGIATOR & ROUTING ---
+        let arpTimer = null, arpIndex = 0;
+        
+        function handleNoteRouteOn(midiNote) {
+            if(!init) unlockAudio();
+            if(!actx) return;
+            
+            if(!arpOn) {
+                const keyEl = document.querySelector(`[data-midi="${midiNote}"]`); 
+                if (keyEl) { applyKeyColor(keyEl); } 
+                playN(midiNote, midiNote);
+            } else {
+                if (heldMidiNotes.size === 0 && arpLatch) latchedNotes.clear(); 
+                heldMidiNotes.add(midiNote); latchedNotes.add(midiNote); startArp();
+            }
+        }
+
+        function handleNoteRouteOff(midiNote) {
+            if(!init) return;
+            if(!arpOn) {
+                const keyEl = document.querySelector(`[data-midi="${midiNote}"]`); 
+                if (keyEl) keyEl.classList.remove('active'); 
+                stopN(midiNote);
+            } else {
+                heldMidiNotes.delete(midiNote); 
+                if (!arpLatch) { latchedNotes.delete(midiNote); if (latchedNotes.size === 0) { clearTimeout(arpTimer); arpTimer = null; } } 
+            }
+        }
+
+        const btnArp = document.getElementById('btn-arp-on'), btnLatch = document.getElementById('btn-arp-latch');
+        if(btnArp) btnArp.addEventListener('click', () => { arpOn = !arpOn; btnArp.classList.toggle('active', arpOn); if(!arpOn) stopArp(); }); 
+        if(btnLatch) btnLatch.addEventListener('click', () => { arpLatch = !arpLatch; btnLatch.classList.toggle('active', arpLatch); });
+        document.querySelectorAll('#arp-modes .btn').forEach(btn => { btn.addEventListener('click', (e) => { document.querySelectorAll('#arp-modes .btn').forEach(b => b.classList.remove('active')); e.target.classList.add('active'); arpMode = e.target.dataset.mode; }); });
+        document.querySelectorAll('#arp-octs .btn').forEach(btn => { btn.addEventListener('click', (e) => { document.querySelectorAll('#arp-octs .btn').forEach(b => b.classList.remove('active')); e.target.classList.add('active'); arpOctaves = parseInt(e.target.dataset.oct); }); });
+
+        function getArpSequence() { 
+            if (latchedNotes.size === 0) return []; 
+            let seq = []; 
+            let sorted = Array.from(latchedNotes).sort((a,b) => a-b); 
+            for(let oct=0; oct<arpOctaves; oct++) { sorted.forEach(note => seq.push(note + (oct*12))); } 
+            if (arpMode === 'down') seq.reverse(); 
+            else if (arpMode === 'updown') { let down = seq.slice().reverse().slice(1, -1); seq = seq.concat(down); } 
+            else if (arpMode === 'random') { seq.sort(() => Math.random() - 0.5); } 
+            return seq; 
+        }
+
+        function arpTick() { 
+            let seq = getArpSequence(); 
+            if (seq.length === 0 || !arpOn) { clearTimeout(arpTimer); arpTimer = null; return; } 
+            if (arpIndex >= seq.length) arpIndex = 0; 
+            let noteToPlay = seq[arpIndex]; let arpNoteId = noteToPlay + '_arp'; 
+            const keyEl = document.querySelector(`[data-midi="${noteToPlay}"]`); 
+            if (keyEl) { applyKeyColor(keyEl); setTimeout(() => keyEl.classList.remove('active'), arpRateMs * 0.8); } 
+            playN(noteToPlay, arpNoteId); setTimeout(() => stopN(arpNoteId), arpRateMs * 0.5); 
+            arpIndex++; arpTimer = setTimeout(arpTick, arpRateMs); 
+        }
+        function startArp() { if (!arpTimer && latchedNotes.size > 0) { arpIndex = 0; arpTick(); } } 
+        function stopArp() { clearTimeout(arpTimer); arpTimer = null; heldMidiNotes.clear(); latchedNotes.clear(); }
+
+
+        // --- 5. UI EVENT BINDINGS ---
+        let aKnob=null, sY=0, sV=0;
+        document.querySelectorAll('.knob-container').forEach(k => { 
+            k.addEventListener('mousedown',e=>{aKnob=k;sY=e.clientY;sV=(parseFloat(k.dataset.val)-parseFloat(k.dataset.min))/(parseFloat(k.dataset.max)-parseFloat(k.dataset.min));}); 
+        });
+        window.addEventListener('mousemove',e=>{if(aKnob)updateK(aKnob, sV+(sY-e.clientY)/150);}); window.addEventListener('mouseup',()=>aKnob=null);
+
+        const elBpm = document.getElementById('bpm-val');
+        if(elBpm) { elBpm.addEventListener('change', (e) => { currentBpm = Math.max(40, Math.min(300, parseInt(e.target.value) || 120)); e.target.value = currentBpm; updateTempoSettings(); }); }
+        
+        const octDown = document.getElementById('oct-down'); const octUp = document.getElementById('oct-up');
+        if(octDown) octDown.addEventListener('click', () => { if(globalOctave > -3) globalOctave--; document.getElementById('oct-val').innerText = `OCT ${globalOctave}`; });
+        if(octUp) octUp.addEventListener('click', () => { if(globalOctave < 3) globalOctave++; document.getElementById('oct-val').innerText = `OCT ${globalOctave}`; });
+
+        document.querySelectorAll('.sound-btn').forEach(btn => { 
+            btn.addEventListener('click', (e) => { document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('active')); const targetBtn = e.target.closest('.sound-btn'); targetBtn.classList.add('active'); currentSound = targetBtn.dataset.sound; });
+        });
+
+        // Delay UI Hooks
+        const btnDlySync = document.getElementById('btn-dly-sync');
+        if(btnDlySync) {
+            btnDlySync.addEventListener('click', () => {
+                dlySync = !dlySync; btnDlySync.classList.toggle('active', dlySync);
+                if(dlySync){ btnDlySync.style.borderColor='var(--cyan)'; btnDlySync.style.color='#fff'; btnDlySync.style.textShadow='0 0 5px var(--cyan)'; }
+                else { btnDlySync.style.borderColor=''; btnDlySync.style.color=''; btnDlySync.style.textShadow=''; }
+                let v = parseFloat(document.getElementById('k-dly-time').dataset.val); updateDelayTimeLogic(v);
+            });
+        }
+
+        const noteSel = document.getElementById('dly-note-sel');
+        if (noteSel) noteSel.addEventListener('change', (e) => { 
+            let mult = parseFloat(e.target.value); let idx = delaySyncModes.findIndex(m => m.mult === mult);
+            if (idx !== -1) { let v = idx / (delaySyncModes.length - 1); function setKnobManual(c, v){let min=parseFloat(c.dataset.min); let max=parseFloat(c.dataset.max); updateK(c, (v-min)/(max-min));} setKnobManual(document.getElementById('k-dly-time'), v); }
+        });
+
+        const btnDelayMode = document.getElementById('btn-delay-mode');
+        if(btnDelayMode) {
+            btnDelayMode.addEventListener('click', () => {
+                if (delayMode === 'mono') { delayMode = 'pingpong'; btnDelayMode.innerText = 'MODE: P.PONG'; btnDelayMode.classList.add('active'); btnDelayMode.style.borderColor = 'var(--purple)'; btnDelayMode.style.textShadow = '0 0 5px var(--purple)'; } 
+                else { delayMode = 'mono'; btnDelayMode.innerText = 'MODE: MONO'; btnDelayMode.classList.remove('active'); btnDelayMode.style.borderColor = ''; btnDelayMode.style.textShadow = ''; }
+                if(init) {
+                    try { fbNodeL.disconnect(); fbNodeR.disconnect(); } catch(e){}
+                    let panLVal = delayMode === 'mono' ? 0 : -0.8; let panRVal = delayMode === 'mono' ? 0 : 0.8;
+                    if (pannerL.pan) { pannerL.pan.value = panLVal; pannerR.pan.value = panRVal; } else { pannerL.setPosition(panLVal, 0, 1 - Math.abs(panLVal)); pannerR.setPosition(panRVal, 0, 1 - Math.abs(panRVal)); }
+                    if (delayMode === 'mono') { fbNodeL.connect(delayNodeL); fbNodeR.connect(delayNodeR); } else { fbNodeL.connect(delayNodeR); fbNodeR.connect(delayNodeL); }
+                }
+            });
+        }
+
+        const btnFreeze = document.getElementById('btn-dly-freeze');
+        if(btnFreeze) {
+            btnFreeze.addEventListener('click', () => {
+                isFrozen = !isFrozen; btnFreeze.classList.toggle('active', isFrozen);
+                if(init && isFrozen) {
+                    btnFreeze.style.borderColor='var(--cyan)'; btnFreeze.style.color='#fff'; btnFreeze.style.textShadow='0 0 5px var(--cyan)';
+                    dlyInputGain.gain.setTargetAtTime(0, actx.currentTime, 0.05); fbNodeL.gain.setTargetAtTime(1.0, actx.currentTime, 0.05); fbNodeR.gain.setTargetAtTime(1.0, actx.currentTime, 0.05);
+                } else if (init) {
+                    btnFreeze.style.borderColor=''; btnFreeze.style.color=''; btnFreeze.style.textShadow='';
+                    dlyInputGain.gain.setTargetAtTime(1, actx.currentTime, 0.05); let fbVal = parseFloat(document.getElementById('k-dly-fb').dataset.val); fbNodeL.gain.setTargetAtTime(fbVal, actx.currentTime, 0.05); fbNodeR.gain.setTargetAtTime(fbVal, actx.currentTime, 0.05);
+                }
+            });
+        }
+
+        const btnTapeClean = document.getElementById('btn-tape-clean'); const btnTapeDiff = document.getElementById('btn-tape-diff');
+        if(btnTapeClean) btnTapeClean.addEventListener('click', () => { btnTapeClean.classList.add('active'); btnTapeDiff.classList.remove('active'); if(init) { filterLPL.Q.value = 0; filterLPR.Q.value = 0; } });
+        if(btnTapeDiff) btnTapeDiff.addEventListener('click', () => { btnTapeDiff.classList.add('active'); btnTapeClean.classList.remove('active'); if(init) { filterLPL.Q.value = 4; filterLPR.Q.value = 4; } });
+
+        function setKnobManual(c, v){let min=parseFloat(c.dataset.min); let max=parseFloat(c.dataset.max); updateK(c, (v-min)/(max-min));}
+        const btnD2 = document.getElementById('btn-dly-div2'); if(btnD2) btnD2.addEventListener('click', () => { let c = document.getElementById('k-dly-time'); setKnobManual(c, Math.max(0, parseFloat(c.dataset.val) - 0.15)); });
+        const btnM2 = document.getElementById('btn-dly-mul2'); if(btnM2) btnM2.addEventListener('click', () => { let c = document.getElementById('k-dly-time'); setKnobManual(c, Math.min(1, parseFloat(c.dataset.val) + 0.15)); });
+
+        const slDry = document.getElementById('sl-dry'); if(slDry) slDry.addEventListener('input', (e) => { if(init) dlyDryGain.gain.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); });
+        const slWet = document.getElementById('sl-wet'); if(slWet) slWet.addEventListener('input', (e) => { if(init) dlyWetGain.gain.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); });
+        const slLC = document.getElementById('sl-lowcut'); if(slLC) slLC.addEventListener('input', (e) => { document.getElementById('lbl-lowcut').innerText = `Low Cut ${e.target.value}Hz`; if(init) { filterHPL.frequency.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); filterHPR.frequency.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); } });
+        const slHC = document.getElementById('sl-highcut'); if(slHC) slHC.addEventListener('input', (e) => { document.getElementById('lbl-highcut').innerText = `High Cut ${e.target.value}Hz`; if(init) { filterLPL.frequency.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); filterLPR.frequency.setTargetAtTime(parseFloat(e.target.value), actx.currentTime, 0.05); } });
+
+        // Wheels
+        function setPitchWheel(val) { currentPitchBend = val; document.getElementById('wheel-pitch').style.setProperty('--wheel-pos', `${(0.5 - val/2) * 100}%`); if (!init) return; for (let id in oscs) { let {nodes} = oscs[id]; nodes.forEach(o => { if(o.frequency && o.baseFreq) { o.frequency.setTargetAtTime(o.baseFreq * Math.pow(2, (currentPitchBend * 2) / 12), actx.currentTime, 0.05); } }); } }
+        function setFilterWheel(val) { currentFilterWheel = val; document.getElementById('wheel-filter').style.setProperty('--wheel-pos', `${(1 - val) * 100}%`); updateFilterCutoff(); }
+        
+        let drgF = false, sY_F = 0, sV_F = 0; const wf = document.getElementById('wheel-filter'); if(wf){ wf.addEventListener('mousedown', e => { drgF = true; sY_F = e.clientY; sV_F = currentFilterWheel; }); window.addEventListener('mousemove', e => { if (drgF) setFilterWheel(Math.max(0, Math.min(1, sV_F - (e.clientY - sY_F)/50))); }); window.addEventListener('mouseup', () => { drgF = false; }); }
+        let drgP = false, sY_P = 0, sV_P = 0; const wp = document.getElementById('wheel-pitch'); if(wp){ wp.addEventListener('mousedown', e => { drgP = true; sY_P = e.clientY; sV_P = currentPitchBend; }); window.addEventListener('mousemove', e => { if (drgP) setPitchWheel(Math.max(-1, Math.min(1, sV_P - (e.clientY - sY_P)/50))); }); window.addEventListener('mouseup', () => { if (drgP) { drgP = false; setPitchWheel(0); } }); }
+
+        // --- 6. KEYBOARD EVENT LISTENERS ---
+        window.addEventListener('keydown',e=>{
+            unlockAudio(e);
+            if(e.target.tagName.toLowerCase() === 'input') return; 
+            const key = e.key.toLowerCase();
+            if(!e.repeat && km[key] && !pk.has(key) && !e.metaKey && !e.ctrlKey){
+                pk.add(key); km[key].st(); 
+            }
+        }); 
+        window.addEventListener('keyup',e=>{
+            const key = e.key.toLowerCase();
+            if(km[key]){ pk.delete(key); km[key].en(); }
+        });
+        window.addEventListener('blur', () => { pk.forEach(key => { if(km[key]) km[key].en(); }); pk.clear(); });
+        
+        // --- 7. OSCILLOSCOPE ---
+        const oscCanvas = document.getElementById('osc-canvas'); const ctx = oscCanvas ? oscCanvas.getContext('2d') : null;
+        function drawOscilloscope() {
+            requestAnimationFrame(drawOscilloscope);
+            if(!init || !analyser || !ctx) return;
+            oscCanvas.width = oscCanvas.parentElement.clientWidth; oscCanvas.height = oscCanvas.parentElement.clientHeight;
+            const dataArray = new Uint8Array(analyser.frequencyBinCount); analyser.getByteTimeDomainData(dataArray);
+            ctx.clearRect(0, 0, oscCanvas.width, oscCanvas.height); ctx.lineWidth = 3; ctx.strokeStyle = isGlass ? '#a5f3fc' : '#4ade80'; ctx.shadowBlur = 20; ctx.shadowColor = ctx.strokeStyle;
+            ctx.beginPath(); const sliceWidth = oscCanvas.width * 1.0 / analyser.frequencyBinCount; let x = 0;
+            for(let i = 0; i < analyser.frequencyBinCount; i++) { const v = dataArray[i] / 128.0; const y = v * oscCanvas.height/2; if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); x += sliceWidth; }
+            ctx.lineTo(oscCanvas.width, oscCanvas.height/2); ctx.stroke();
+        }
+
+        // --- 8. MIDI KEYBOARD ---
+        if (navigator.requestMIDIAccess) { navigator.requestMIDIAccess().then(m => { let l2 = document.getElementById('midi-led2'); if(l2) l2.classList.add('active'); for (var input of m.inputs.values()) input.onmidimessage = handleMidi; m.onstatechange = e => { if (e.port.type === "input" && e.port.state === "connected") e.port.onmidimessage = handleMidi; }; }, () => {}); }
+        function handleMidi(m) { if(!init) return; var c = m.data[0] >> 4; var n = m.data[1]; var v = m.data.length > 2 ? m.data[2] : 0; if (c === 9 && v > 0) handleNoteRouteOn(n); else if (c === 8 || (c === 9 && v === 0)) handleNoteRouteOff(n); else if (c === 14) setPitchWheel((((v << 7) | n) - 8192) / 8192); else if (c === 11 && n === 1) setFilterWheel(v / 127); }
+
+    }); // END DOMContentLoaded
+    </script>
+</body>
+</html>
+EOF
